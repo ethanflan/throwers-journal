@@ -357,49 +357,6 @@ app.post('/api/auth/reset-password', (req, res) => {
   res.json({ message: 'Password updated. You can now log in with your new password.' });
 });
 
-// ------------------------------------------- one-time 2026 import
-// Ethan's 2026 history (334 entries, Jan 1 – Nov 30, 2026) is fetched
-// from a temporary private link (expires Dec 3, 2026) the first time
-// Ethan requests it — it is NOT in the GitHub repo and NEVER in public/,
-// so it is never served as a static file. Delete this endpoint (and the
-// link) once the import has run. The data is only ever handed out to
-// Ethan's own account, checked against the JWT.
-const IMPORT_OWNER_EMAIL = 'ethanflan@gmail.com';
-const IMPORT_DATA_URL = 'https://muse.ai/files/1430039853535723/1156774143395241/x3ri7h6kb0gk33okx0fyhokq/import-ethan-entries.json';
-let IMPORT_ENTRIES = null;
-let IMPORT_LOAD_PROMISE = null;
-async function loadImportEntries() {
-  if (IMPORT_ENTRIES) return IMPORT_ENTRIES;
-  if (!IMPORT_LOAD_PROMISE) {
-    IMPORT_LOAD_PROMISE = (async () => {
-      const r = await fetch(IMPORT_DATA_URL);
-      if (!r.ok) throw new Error('import data fetch failed: ' + r.status);
-      const parsed = await r.json();
-      if (!Array.isArray(parsed)) throw new Error('import data is not an array');
-      IMPORT_ENTRIES = parsed.filter((e) => e && isValidDate(e.entryDate));
-      console.log(`[import] Loaded ${IMPORT_ENTRIES.length} entries for one-time import.`);
-      return IMPORT_ENTRIES;
-    })().catch((e) => { IMPORT_LOAD_PROMISE = null; throw e; });
-  }
-  return IMPORT_LOAD_PROMISE;
-}
-
-// GET /api/import-data — returns the 334 entries ONLY to Ethan's account.
-// Any other logged-in account gets 403 and learns nothing about the data.
-app.get('/api/import-data', auth, async (req, res) => {
-  const email = (req.user.email || '').toLowerCase();
-  if (email !== IMPORT_OWNER_EMAIL) {
-    return res.status(403).json({ error: 'This import is not available for your account.' });
-  }
-  try {
-    const entries = await loadImportEntries();
-    res.json({ entries, count: entries.length });
-  } catch (e) {
-    console.warn('[warn] Could not load import data:', e.message);
-    res.status(503).json({ error: 'Import data is not available on this server yet.' });
-  }
-});
-
 // --------------------------------------------------------------- settings
 app.get('/api/settings', auth, (req, res) => {
   res.json({ settings: getSettings(req.user.id), steps: STEPS });

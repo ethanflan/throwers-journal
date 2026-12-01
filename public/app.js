@@ -3,6 +3,7 @@
 // so the user stays logged in until they tap Log out.
 const $ = (id) => document.getElementById(id);
 const TOKEN_KEY = 'throwers_journal_token';
+const IMPORT_OWNER_EMAIL = 'ethanflan@gmail.com';
 
 const STEP_DEFS = [
   { key: 'checkin', label: 'Check-in', field: null, type: 'checkin' },
@@ -25,15 +26,14 @@ const SUGGESTIONS = [
 ];
 
 let currentUser = null;
-let settings = {};          // step key -> bool, from the server
-let settingsSteps = [];     // [{key, label}] from the server
+let settings = {};
+let settingsSteps = [];
 let entries = [];
-let form = {};              // in-progress entry values
-let visibleSteps = [];      // STEP_DEFS filtered by settings
+let form = {};
+let visibleSteps = [];
 let stepIndex = 0;
 let editingId = null;
 
-// ------------------------------------------------------------ API helper
 async function api(path, options = {}) {
   const token = localStorage.getItem(TOKEN_KEY);
   const res = await fetch(path, {
@@ -45,7 +45,6 @@ async function api(path, options = {}) {
   return data;
 }
 
-// ------------------------------------------------------------ auth screen
 let authMode = 'login';
 function setAuthMode(mode) {
   authMode = mode;
@@ -84,7 +83,6 @@ $('logout-btn').onclick = () => {
   $('auth-password').value = '';
 };
 
-// ------------------------------------------------------------ forgot password
 let forgotEmail = '';
 function showForgot() {
   forgotEmail = $('auth-email').value.trim();
@@ -152,7 +150,6 @@ $('reset-form').addEventListener('submit', async (e) => {
   }
 });
 
-// ------------------------------------------------------------ tabs
 document.querySelectorAll('.tab').forEach((btn) => {
   btn.onclick = () => {
     document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b === btn));
@@ -163,11 +160,10 @@ document.querySelectorAll('.tab').forEach((btn) => {
   };
 });
 
-// ------------------------------------------------------------ entering app
 async function enterApp() {
   $('auth-screen').classList.add('hidden');
   $('main-screen').classList.remove('hidden');
-  $('hello').textContent = currentUser ? `Hi, ${currentUser.name}` : '';
+  $('hello').textContent = currentUser ? `Signed in as ${currentUser.name}` : '';
   const s = await api('/api/settings');
   settings = s.settings;
   settingsSteps = s.steps;
@@ -186,7 +182,6 @@ function newForm() {
     warmupsMobility: '', strengthTraining: '', rehab: '', sprintingConditioning: '', preThrowingArmCare: '', throwing: '', postThrowingArmCare: '', notes: '' };
 }
 
-// ------------------------------------------------------------ log wizard
 function showStart() {
   $('start-screen').classList.remove('hidden');
   $('form-screen').classList.add('hidden');
@@ -257,17 +252,22 @@ function wireSlider(id, field) {
 
 function renderStep() {
   const step = visibleSteps[stepIndex];
+  const isLast = stepIndex === visibleSteps.length - 1;
   $('step-count').textContent = `Step ${stepIndex + 1} of ${visibleSteps.length}`;
   $('step-title').textContent = step.label;
-  $('progress-bar').style.width = `${((stepIndex + 1) / visibleSteps.length) * 100}%`;
+  $('progress-segments').innerHTML = visibleSteps.map((_, i) =>
+    `<span class="seg ${i < stepIndex ? 'done' : i === stepIndex ? 'current' : ''}"></span>`).join('');
   $('back-btn').style.visibility = stepIndex === 0 ? 'hidden' : 'visible';
-  $('next-btn').textContent = stepIndex === visibleSteps.length - 1 ? 'Save entry' : 'Next';
+  $('next-btn').textContent = isLast ? 'Save entry' : 'Next';
+  $('next-btn').classList.toggle('save', isLast);
   $('form-error').classList.add('hidden');
   const body = $('step-body');
   if (step.type === 'checkin') {
     body.innerHTML = `
       <label>Date <input id="input-date" type="date" value="${form.entryDate}"></label>
-      <label>Body weight (lbs) — optional <input id="input-weight" type="number" step="0.1" min="0" value="${form.bodyWeight}" placeholder="e.g. 195"></label>
+      <label>Body weight — optional
+        <span class="number-field"><input id="input-weight" type="number" step="0.1" min="0" value="${form.bodyWeight}" placeholder="e.g. 195"><span class="unit">lbs</span></span>
+      </label>
       ${sliderRow('input-sleep', 'How did you sleep?', form.sleepRating)}
       ${sliderRow('input-feeling', 'How are you feeling today?', form.feelingRating)}
       <p class="muted small">Sliders are optional — leave a day unrated if you want.</p>`;
@@ -275,13 +275,21 @@ function renderStep() {
     wireSlider('input-feeling', 'feelingRating');
   } else if (step.type === 'whoop') {
     body.innerHTML = `
-      <label>Sleep % <input id="input-whoop-sleep" type="number" min="0" max="100" step="1" value="${form.whoopSleepPct}" placeholder="e.g. 92"></label>
-      <label>Recovery % <input id="input-whoop-recovery" type="number" min="0" max="100" step="1" value="${form.whoopRecoveryPct}" placeholder="e.g. 66"></label>
+      <label>Sleep
+        <span class="number-field"><input id="input-whoop-sleep" type="number" min="0" max="100" step="1" value="${form.whoopSleepPct}" placeholder="e.g. 92"><span class="unit">%</span></span>
+      </label>
+      <label>Recovery
+        <span class="number-field"><input id="input-whoop-recovery" type="number" min="0" max="100" step="1" value="${form.whoopRecoveryPct}" placeholder="e.g. 66"><span class="unit">%</span></span>
+      </label>
       <p class="muted small">Whole percentages from 0 to 100.</p>`;
   } else if (step.type === 'pulse') {
     body.innerHTML = `
-      <label>Total throws <input id="input-pulse-throws" type="number" min="0" step="1" value="${form.pulseTotalThrows}" placeholder="e.g. 87"></label>
-      <label>Today's workload <input id="input-pulse-workload" type="number" min="0" step="any" value="${form.pulseWorkload}" placeholder="e.g. 850.5"></label>`;
+      <label>Total throws
+        <span class="number-field"><input id="input-pulse-throws" type="number" min="0" step="1" value="${form.pulseTotalThrows}" placeholder="e.g. 87"><span class="unit">throws</span></span>
+      </label>
+      <label>Today's workload
+        <span class="number-field"><input id="input-pulse-workload" type="number" min="0" step="any" value="${form.pulseWorkload}" placeholder="e.g. 850.5"><span class="unit">load</span></span>
+      </label>`;
   } else {
     const hint = step.key === 'throwing'
       ? 'Write whatever you did for throwing today — types, velos, throw counts, bullpen, pitching.'
@@ -310,7 +318,6 @@ $('next-btn').onclick = async () => {
     renderStep();
     return;
   }
-  // Last step: save.
   try {
     const payload = {
       entryDate: form.entryDate,
@@ -337,7 +344,6 @@ $('next-btn').onclick = async () => {
 };
 $('done-btn').onclick = () => showStart();
 
-// ------------------------------------------------------------ history
 let exportCsv = '';
 let exportFilename = 'throwers-journal.csv';
 async function loadHistory() {
@@ -351,6 +357,7 @@ async function loadHistory() {
   const list = $('history-list');
   $('history-empty').classList.toggle('hidden', entries.length > 0);
   $('entry-detail').classList.add('hidden');
+  updateImportCard();
   list.innerHTML = entries.map((e) => {
     const preview = [e.throwing, e.strengthTraining, e.notes].find((t) => t) || '';
     return `<div class="history-item" data-id="${e.id}">
@@ -368,6 +375,52 @@ async function loadHistory() {
     el.onclick = () => showEntry(Number(el.dataset.id));
   });
 }
+
+function updateImportCard() {
+  const card = $('import-card');
+  const isOwner = currentUser && (currentUser.email || '').toLowerCase() === IMPORT_OWNER_EMAIL;
+  if (!isOwner) { card.classList.add('hidden'); return; }
+  const inRange = entries.filter((e) => e.entryDate >= '2026-01-01' && e.entryDate <= '2026-11-30');
+  const hasAll = inRange.length >= 334
+    && inRange.some((e) => e.entryDate === '2026-01-01')
+    && inRange.some((e) => e.entryDate === '2026-11-30');
+  card.classList.toggle('hidden', hasAll);
+}
+$('import-btn').onclick = async () => {
+  const btn = $('import-btn');
+  const status = $('import-status');
+  btn.disabled = true;
+  status.classList.remove('hidden');
+  try {
+    status.textContent = 'Fetching your 2026 history…';
+    const data = await api('/api/import-data');
+    const toImport = data.entries || [];
+    if (!toImport.length) { status.textContent = 'Nothing to import — no entries were returned.'; return; }
+    const existing = new Set(entries.map((e) => e.entryDate));
+    let imported = 0, skipped = 0, failed = 0;
+    const failures = [];
+    for (let i = 0; i < toImport.length; i++) {
+      const e = toImport[i];
+      if (existing.has(e.entryDate)) { skipped += 1; continue; }
+      status.textContent = `Importing… ${i + 1} of ${toImport.length}`;
+      try {
+        await api('/api/entries', { method: 'POST', body: JSON.stringify(e) });
+        imported += 1;
+        existing.add(e.entryDate);
+      } catch (err) {
+        failed += 1;
+        failures.push(`${e.entryDate}: ${err.message}`);
+      }
+    }
+    status.textContent = `Done — imported ${imported}, skipped ${skipped} already saved`
+      + (failed ? `, ${failed} failed. ${failures.slice(0, 5).join('; ')}` : '.');
+    await loadHistory();
+  } catch (err) {
+    status.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+};
 function fmtDate(iso) {
   return new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 }
@@ -424,7 +477,6 @@ function showEntry(id) {
   };
 }
 
-// ------------------------------------------------------------ settings
 function renderSettings() {
   $('settings-list').innerHTML = settingsSteps.map((s) => `
     <div class="toggle-row">
@@ -448,9 +500,6 @@ function renderSettings() {
   });
 }
 
-// ------------------------------------------------------------ CSV export
-// Prepare fetches the CSV, then Download (a direct tap handler, so the
-// browser treats it as a user gesture) saves the file. Copy is a fallback.
 $('export-prepare-btn').onclick = async () => {
   const start = $('export-start').value, end = $('export-end').value;
   const status = $('export-status');
@@ -494,7 +543,6 @@ $('export-copy-btn').onclick = async () => {
   }
 };
 
-// ------------------------------------------------------------ Ask AI
 function renderSuggestions() {
   $('suggestions').innerHTML = SUGGESTIONS.map((s) => `<button class="suggestion" type="button">${s}</button>`).join('');
   $('suggestions').querySelectorAll('.suggestion').forEach((b) => {
@@ -505,7 +553,13 @@ $('ask-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const q = $('ask-input').value.trim();
   if (!q) return;
+  document.querySelectorAll('.bubble-user').forEach((b) => b.remove());
+  const userBubble = document.createElement('div');
+  userBubble.className = 'bubble-user';
+  userBubble.textContent = q;
+  $('ask-thread').append(userBubble);
   const box = $('ask-answer');
+  box.classList.add('bubble-assistant');
   box.textContent = 'Thinking…';
   box.classList.remove('hidden');
   try {
@@ -516,7 +570,6 @@ $('ask-form').addEventListener('submit', async (e) => {
   }
 });
 
-// ------------------------------------------------------------ boot
 (async () => {
   const token = localStorage.getItem(TOKEN_KEY);
   if (!token) { $('auth-screen').classList.remove('hidden'); return; }

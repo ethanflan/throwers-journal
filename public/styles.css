@@ -359,13 +359,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin-top: 8px;
 .slider-labels { display: flex; justify-content: space-between; font-size: .8rem; color: var(--dim); }
 
 /* --- Export panel --- */
-.export-row { flex-wrap: wrap; }
-.export-row label { flex: 1 1 160px; min-width: 0; }
-.export-row label input[type="date"] { width: 100%; min-width: 0; box-sizing: border-box; }
-/* On phones, stack From above To — iOS date inputs have a wide minimum
-   size and will not shrink enough to sit side by side without overlapping. */
-@media (max-width: 600px) {
-   .export-row { flex-direction: column; flex-wrap: nowrap; }
-   .export-row label { flex: none; width: 100%; }
-}
+/* From and To stay side by side, even on phones: the date inputs use a
+   smaller font and tighter padding so both fit in the card without
+   overlapping. */
+.export-row { flex-wrap: nowrap; gap: 8px; }
+.export-row label { flex: 1 1 0; min-width: 0; margin: 0; }
+.export-row label input[type="date"] { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 6px; font-size: 0.85rem; text-align: left; }
 #export-preview { margin-top: 12px; font-family: ui-monospace, monospace; font-size: .8rem; min-height: 120px; }

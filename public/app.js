@@ -383,6 +383,18 @@ function escapeHtml(s) {
 function showEntry(id) {
   const e = entries.find((x) => x.id === id);
   if (!e) return;
+  // Open the detail right where the day sits in the list, not at the
+  // very bottom: move the detail card to directly after the tapped day.
+  // Tapping the same day again closes it.
+  const detail = $('entry-detail');
+  const item = document.querySelector(`.history-item[data-id="${id}"]`);
+  if (item) {
+    if (!detail.classList.contains('hidden') && detail.previousElementSibling === item) {
+      detail.classList.add('hidden');
+      return;
+    }
+    item.after(detail);
+  }
   const sections = [
     ['Warm-ups + Mobility', e.warmupsMobility], ['Strength training', e.strengthTraining],
     ['Rehab', e.rehab], ['Sprinting & conditioning', e.sprintingConditioning],
@@ -401,8 +413,8 @@ function showEntry(id) {
       <button id="edit-entry-btn" class="ghost" type="button">Edit</button>
       <button id="delete-entry-btn" class="ghost" type="button" style="color:var(--danger);border-color:var(--danger)">Delete</button>
     </div>`;
-  $('entry-detail').classList.remove('hidden');
-  $('entry-detail').scrollIntoView({ behavior: 'smooth' });
+  detail.classList.remove('hidden');
+  detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   $('edit-entry-btn').onclick = () => {
     form = {
       entryDate: e.entryDate, bodyWeight: e.bodyWeight ?? '',

@@ -1,0 +1,17 @@
+{
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "description": "The Thrower's Journal — a multi-user daily training journal for baseball pitchers. Node + Express + SQLite, JWT auth, local Ask AI (no API key).",
+  "license": "UNLICENSED",
+  "main": "server.js",
+  "name": "throwers-journal",
+  "private": true,
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js"
+  },
+  "version": "1.0.0"
+}

@@ -265,7 +265,7 @@ function renderStep() {
     body.innerHTML = `
       <label>Date <input id="input-date" type="date" value="${form.entryDate}"></label>
       <label>Body weight — optional
-        <span class="number-field"><input id="input-weight" type="number" step="0.1" min="0" value="${form.bodyWeight}" placeholder="e.g. 195"><span class="unit">lbs</span></span>
+        <span class="number-field"><input id="input-weight" type="number" step="0.1" min="0" value="${form.bodyWeight}"><span class="unit">lbs</span></span>
       </label>
       ${sliderRow('input-sleep', 'How did you sleep?', form.sleepRating)}
       ${sliderRow('input-feeling', 'How are you feeling today?', form.feelingRating)}

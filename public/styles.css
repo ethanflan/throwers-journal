@@ -359,5 +359,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin-top: 8px;
 .slider-labels { display: flex; justify-content: space-between; font-size: .8rem; color: var(--dim); }
 
 /* --- Export panel --- */
-.export-row label { flex: 1; }
+.export-row { flex-wrap: wrap; }
+.export-row label { flex: 1 1 160px; min-width: 0; }
+.export-row label input[type="date"] { width: 100%; min-width: 0; box-sizing: border-box; }
 #export-preview { margin-top: 12px; font-family: ui-monospace, monospace; font-size: .8rem; min-height: 120px; }

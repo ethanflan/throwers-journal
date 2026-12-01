@@ -467,7 +467,6 @@ $('export-prepare-btn').onclick = async () => {
     $('export-preview').value = exportCsv;
     $('export-preview').classList.remove('hidden');
     $('export-download-btn').disabled = false;
-    $('export-copy-btn').disabled = false;
     status.textContent = data.count === 0
       ? 'No entries in that date window.'
       : `${data.count} day${data.count === 1 ? '' : 's'} ready — ${data.start || 'earliest'} to ${data.end || 'latest'}. Tap Download CSV to save the file.`;
@@ -475,27 +474,27 @@ $('export-prepare-btn').onclick = async () => {
     status.textContent = err.message;
   }
 };
-$('export-download-btn').onclick = () => {
+$('export-download-btn').onclick = async () => {
   if (!exportCsv) return;
-  const blob = new Blob([exportCsv], { type: 'text/csv;charset=utf-8' });
+  const status = $('export-status');
+  const blob = new Blob(['\ufeff' + exportCsv], { type: 'text/csv;charset=utf-8' });
+  const file = new File([blob], exportFilename, { type: 'text/csv' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: "Thrower's Journal export" });
+      status.textContent = 'Shared — pick where to save the CSV.';
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = exportFilename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  $('export-status').textContent = 'Download started — check your downloads for the CSV.';
+  status.textContent = 'Download started — check your downloads for the CSV.';
 };
-$('export-copy-btn').onclick = async () => {
-  if (!exportCsv) return;
-  try {
-    await navigator.clipboard.writeText(exportCsv);
-    $('export-status').textContent = 'Copied — paste it straight into Google Sheets or Excel.';
-  } catch {
-    $('export-preview').focus(); $('export-preview').select();
-    $('export-status').textContent = 'Copy didn’t work in this browser — the CSV is selected in the box below, copy it manually.';
-  }
-};
-
 function renderSuggestions() {
   $('suggestions').innerHTML = SUGGESTIONS.map((s) => `<button class="suggestion" type="button">${s}</button>`).join('');
   $('suggestions').querySelectorAll('.suggestion').forEach((b) => {

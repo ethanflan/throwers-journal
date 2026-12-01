@@ -3,7 +3,6 @@
 // so the user stays logged in until they tap Log out.
 const $ = (id) => document.getElementById(id);
 const TOKEN_KEY = 'throwers_journal_token';
-const IMPORT_OWNER_EMAIL = 'ethanflan@gmail.com';
 
 const STEP_DEFS = [
   { key: 'checkin', label: 'Check-in', field: null, type: 'checkin' },
@@ -357,7 +356,6 @@ async function loadHistory() {
   const list = $('history-list');
   $('history-empty').classList.toggle('hidden', entries.length > 0);
   $('entry-detail').classList.add('hidden');
-  updateImportCard();
   list.innerHTML = entries.map((e) => {
     const preview = [e.throwing, e.strengthTraining, e.notes].find((t) => t) || '';
     return `<div class="history-item" data-id="${e.id}">
@@ -376,51 +374,6 @@ async function loadHistory() {
   });
 }
 
-function updateImportCard() {
-  const card = $('import-card');
-  const isOwner = currentUser && (currentUser.email || '').toLowerCase() === IMPORT_OWNER_EMAIL;
-  if (!isOwner) { card.classList.add('hidden'); return; }
-  const inRange = entries.filter((e) => e.entryDate >= '2026-01-01' && e.entryDate <= '2026-11-30');
-  const hasAll = inRange.length >= 334
-    && inRange.some((e) => e.entryDate === '2026-01-01')
-    && inRange.some((e) => e.entryDate === '2026-11-30');
-  card.classList.toggle('hidden', hasAll);
-}
-$('import-btn').onclick = async () => {
-  const btn = $('import-btn');
-  const status = $('import-status');
-  btn.disabled = true;
-  status.classList.remove('hidden');
-  try {
-    status.textContent = 'Fetching your 2026 history…';
-    const data = await api('/api/import-data');
-    const toImport = data.entries || [];
-    if (!toImport.length) { status.textContent = 'Nothing to import — no entries were returned.'; return; }
-    const existing = new Set(entries.map((e) => e.entryDate));
-    let imported = 0, skipped = 0, failed = 0;
-    const failures = [];
-    for (let i = 0; i < toImport.length; i++) {
-      const e = toImport[i];
-      if (existing.has(e.entryDate)) { skipped += 1; continue; }
-      status.textContent = `Importing… ${i + 1} of ${toImport.length}`;
-      try {
-        await api('/api/entries', { method: 'POST', body: JSON.stringify(e) });
-        imported += 1;
-        existing.add(e.entryDate);
-      } catch (err) {
-        failed += 1;
-        failures.push(`${e.entryDate}: ${err.message}`);
-      }
-    }
-    status.textContent = `Done — imported ${imported}, skipped ${skipped} already saved`
-      + (failed ? `, ${failed} failed. ${failures.slice(0, 5).join('; ')}` : '.');
-    await loadHistory();
-  } catch (err) {
-    status.textContent = err.message;
-  } finally {
-    btn.disabled = false;
-  }
-};
 function fmtDate(iso) {
   return new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 }

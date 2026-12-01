@@ -275,19 +275,19 @@ function renderStep() {
   } else if (step.type === 'whoop') {
     body.innerHTML = `
       <label>Sleep
-        <span class="number-field"><input id="input-whoop-sleep" type="number" min="0" max="100" step="1" value="${form.whoopSleepPct}" placeholder="e.g. 92"><span class="unit">%</span></span>
+        <span class="number-field"><input id="input-whoop-sleep" type="number" min="0" max="100" step="1" value="${form.whoopSleepPct}"><span class="unit">%</span></span>
       </label>
       <label>Recovery
-        <span class="number-field"><input id="input-whoop-recovery" type="number" min="0" max="100" step="1" value="${form.whoopRecoveryPct}" placeholder="e.g. 66"><span class="unit">%</span></span>
+        <span class="number-field"><input id="input-whoop-recovery" type="number" min="0" max="100" step="1" value="${form.whoopRecoveryPct}"><span class="unit">%</span></span>
       </label>
       <p class="muted small">Whole percentages from 0 to 100.</p>`;
   } else if (step.type === 'pulse') {
     body.innerHTML = `
       <label>Total throws
-        <span class="number-field"><input id="input-pulse-throws" type="number" min="0" step="1" value="${form.pulseTotalThrows}" placeholder="e.g. 87"><span class="unit">throws</span></span>
+        <span class="number-field"><input id="input-pulse-throws" type="number" min="0" step="1" value="${form.pulseTotalThrows}"><span class="unit">throws</span></span>
       </label>
       <label>Today's workload
-        <span class="number-field"><input id="input-pulse-workload" type="number" min="0" step="any" value="${form.pulseWorkload}" placeholder="e.g. 850.5"><span class="unit">load</span></span>
+        <span class="number-field"><input id="input-pulse-workload" type="number" min="0" step="any" value="${form.pulseWorkload}"><span class="unit">load</span></span>
       </label>`;
   } else {
     const hint = step.key === 'throwing'

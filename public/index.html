@@ -4,13 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Thrower's Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 <div id="app">
   <!-- Auth screen -->
   <section id="auth-screen" class="screen hidden">
+    <div class="auth-wrap">
     <div class="card auth-card">
+      <p class="eyebrow">Daily Training Log</p>
       <h1>The Thrower's Journal</h1>
       <p class="muted">Your daily training journal. Log what you did, look back on it, and ask about it.</p>
       <div class="auth-tabs">
@@ -67,28 +72,25 @@
       </div>
       <p class="muted small">Your entries are private to your account. Passwords are hashed, never stored in plain text.</p>
     </div>
+    </div>
   </section>
 
   <!-- Main app -->
   <section id="main-screen" class="screen hidden">
-    <header>
-      <div>
-        <h1>The Thrower's Journal</h1>
-        <p id="hello" class="muted"></p>
+    <header class="app-header">
+      <div class="signed-in-row">
+        <span id="hello" class="muted"></span>
+        <button id="logout-btn" class="ghost" type="button">Log out</button>
       </div>
-      <button id="logout-btn" class="ghost" type="button">Log out</button>
+      <p class="eyebrow">Daily Training Log</p>
+      <h1>The Thrower's Journal</h1>
+      <p class="muted subtitle">Log what you did, look back on it, and ask about it.</p>
     </header>
-
-    <nav class="tabs">
-      <button data-tab="log" class="tab active" type="button">Log</button>
-      <button data-tab="history" class="tab" type="button">History</button>
-      <button data-tab="ask" class="tab" type="button">Ask AI</button>
-      <button data-tab="settings" class="tab" type="button">Settings</button>
-    </nav>
 
     <!-- LOG -->
     <div id="tab-log" class="tab-pane">
       <div id="start-screen" class="card center">
+        <p class="eyebrow">Today's Entry</p>
         <h2>Ready to log today?</h2>
         <p class="muted">One step at a time. It only takes a minute.</p>
         <button id="start-btn" class="primary big" type="button">Start</button>
@@ -96,12 +98,12 @@
       </div>
 
       <div id="form-screen" class="card hidden">
-        <div class="progress"><div id="progress-bar"></div></div>
+        <div id="progress-segments" class="progress-segments"></div>
         <p id="step-count" class="muted small"></p>
         <h2 id="step-title"></h2>
         <div id="step-body"></div>
         <p id="form-error" class="error hidden"></p>
-        <div class="row">
+        <div class="row form-nav">
           <button id="back-btn" class="ghost" type="button">Back</button>
           <button id="next-btn" class="primary" type="button">Next</button>
         </div>
@@ -117,6 +119,10 @@
 
     <!-- HISTORY -->
     <div id="tab-history" class="tab-pane hidden">
+      <div class="page-head">
+        <p class="eyebrow">Your Log</p>
+        <h2>History</h2>
+      </div>
       <div class="card">
         <h2>Export to spreadsheet</h2>
         <p class="muted small">Pick a date window, then download those days as a CSV — one row per day, ready to open in Google Sheets or Excel.</p>
@@ -132,6 +138,14 @@
         </div>
         <textarea id="export-preview" class="hidden" readonly rows="6" placeholder="Your CSV will appear here after you tap Prepare CSV."></textarea>
       </div>
+      <div id="import-card" class="card hidden">
+        <h2>Import my 2026 history</h2>
+        <p class="muted small">One-time import: adds your 334 saved days from January 1 to November 30, 2026. Days you already have are skipped, so tapping it again is safe.</p>
+        <p id="import-status" class="muted small hidden"></p>
+        <div class="row">
+          <button id="import-btn" class="primary" type="button">Import my 2026 history</button>
+        </div>
+      </div>
       <div id="history-list"></div>
       <p id="history-empty" class="muted hidden">No entries yet. Tap Start on the Log tab to log your first day.</p>
       <div id="entry-detail" class="card hidden"></div>
@@ -139,8 +153,11 @@
 
     <!-- ASK AI -->
     <div id="tab-ask" class="tab-pane hidden">
-      <div class="card">
+      <div class="page-head">
+        <p class="eyebrow">Your Training History</p>
         <h2>Ask AI</h2>
+      </div>
+      <div class="card">
         <p class="muted">Answers come only from your saved entries — nothing else.</p>
         <div id="suggestions"></div>
         <form id="ask-form">
@@ -149,18 +166,29 @@
           </label>
           <button class="primary" type="submit">Ask</button>
         </form>
+        <div id="ask-thread"></div>
         <div id="ask-answer" class="answer hidden"></div>
       </div>
     </div>
 
     <!-- SETTINGS -->
     <div id="tab-settings" class="tab-pane hidden">
-      <div class="card">
+      <div class="page-head">
+        <p class="eyebrow">Your Journal</p>
         <h2>Settings</h2>
+      </div>
+      <div class="card">
         <p class="muted">Turn steps on or off. A step that's off disappears from the form entirely, and stays off until you change it. Check-in (date + body weight) is always on.</p>
         <div id="settings-list"></div>
       </div>
     </div>
+
+    <nav class="tabs">
+      <button data-tab="log" class="tab active" type="button">Log</button>
+      <button data-tab="history" class="tab" type="button">History</button>
+      <button data-tab="ask" class="tab" type="button">Ask AI</button>
+      <button data-tab="settings" class="tab" type="button">Settings</button>
+    </nav>
   </section>
 </div>
 <script src="/app.js"></script>

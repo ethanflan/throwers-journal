@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Thrower's Journal</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="app">
+  <!-- Auth screen -->
+  <section id="auth-screen" class="screen hidden">
+    <div class="card auth-card">
+      <h1>⚾ The Thrower's Journal</h1>
+      <p class="muted">Your daily training journal. Log what you did, look back on it, and ask about it.</p>
+      <div class="auth-tabs">
+        <button id="tab-login" class="auth-tab active" type="button">Log in</button>
+        <button id="tab-signup" class="auth-tab" type="button">Create account</button>
+      </div>
+      <form id="auth-form">
+        <label id="name-label" class="hidden">Name
+          <input id="auth-name" type="text" autocomplete="name" placeholder="Your name">
+        </label>
+        <label>Email
+          <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        </label>
+        <label>Password
+          <input id="auth-password" type="password" autocomplete="current-password" placeholder="At least 7 characters" required>
+        </label>
+        <p id="auth-error" class="error hidden"></p>
+        <button id="auth-submit" class="primary" type="submit">Log in</button>
+      </form>
+      <p id="forgot-link-row"><button id="forgot-link" class="link" type="button">Forgot password?</button></p>
+      <div id="forgot-screen" class="hidden">
+        <h2>Reset your password</h2>
+        <div id="forgot-step1">
+          <p class="muted small">Enter the email for your account and we'll send you a 6-digit code. It expires in 15 minutes and can only be used once.</p>
+          <form id="forgot-form">
+            <label>Email
+              <input id="forgot-email" type="email" autocomplete="email" placeholder="you@example.com" required>
+            </label>
+            <p id="forgot-error" class="error hidden"></p>
+            <button class="primary" type="submit">Send code</button>
+          </form>
+        </div>
+        <div id="forgot-step2" class="hidden">
+          <p id="forgot-sent" class="muted small"></p>
+          <form id="reset-form">
+            <label>6-digit code
+              <input id="reset-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" maxlength="6" required>
+            </label>
+            <label>New password
+              <input id="reset-password" type="password" autocomplete="new-password" placeholder="At least 7 characters" required>
+            </label>
+            <label>Confirm new password
+              <input id="reset-password-confirm" type="password" autocomplete="new-password" placeholder="Type it again" required>
+            </label>
+            <p id="reset-error" class="error hidden"></p>
+            <button class="primary" type="submit">Reset password</button>
+          </form>
+        </div>
+        <div id="forgot-done" class="hidden">
+          <p>Your password has been updated. You can log in with your new password.</p>
+          <button id="forgot-done-btn" class="primary" type="button">Back to log in</button>
+        </div>
+        <p><button id="forgot-back" class="link" type="button">Back to log in</button></p>
+      </div>
+      <p class="muted small">Your entries are private to your account. Passwords are hashed, never stored in plain text.</p>
+    </div>
+  </section>
+
+  <!-- Main app -->
+  <section id="main-screen" class="screen hidden">
+    <header>
+      <div>
+        <h1>⚾ The Thrower's Journal</h1>
+        <p id="hello" class="muted"></p>
+      </div>
+      <button id="logout-btn" class="ghost" type="button">Log out</button>
+    </header>
+
+    <nav class="tabs">
+      <button data-tab="log" class="tab active" type="button">Log</button>
+      <button data-tab="history" class="tab" type="button">History</button>
+      <button data-tab="ask" class="tab" type="button">Ask AI</button>
+      <button data-tab="settings" class="tab" type="button">Settings</button>
+    </nav>
+
+    <!-- LOG -->
+    <div id="tab-log" class="tab-pane">
+      <div id="start-screen" class="card center">
+        <h2>Ready to log today?</h2>
+        <p class="muted">One step at a time. It only takes a minute.</p>
+        <button id="start-btn" class="primary big" type="button">Start</button>
+        <p><button id="choose-steps-link" class="link" type="button">Choose which steps show up</button></p>
+      </div>
+
+      <div id="form-screen" class="card hidden">
+        <div class="progress"><div id="progress-bar"></div></div>
+        <p id="step-count" class="muted small"></p>
+        <h2 id="step-title"></h2>
+        <div id="step-body"></div>
+        <p id="form-error" class="error hidden"></p>
+        <div class="row">
+          <button id="back-btn" class="ghost" type="button">Back</button>
+          <button id="next-btn" class="primary" type="button">Next</button>
+        </div>
+        <p><button id="cancel-btn" class="link" type="button">Cancel</button></p>
+      </div>
+
+      <div id="done-screen" class="card center hidden">
+        <h2>Saved ✓</h2>
+        <p class="muted">Nice work. See you tomorrow.</p>
+        <button id="done-btn" class="primary" type="button">Back to Start</button>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div id="tab-history" class="tab-pane hidden">
+      <div class="card">
+        <h2>Export to spreadsheet</h2>
+        <p class="muted small">Pick a date window, then download those days as a CSV — one row per day, ready to open in Google Sheets or Excel.</p>
+        <div class="row export-row">
+          <label>From <input id="export-start" type="date"></label>
+          <label>To <input id="export-end" type="date"></label>
+        </div>
+        <p id="export-status" class="muted small hidden"></p>
+        <div class="row">
+          <button id="export-prepare-btn" class="primary" type="button">Prepare CSV</button>
+          <button id="export-download-btn" class="ghost" type="button" disabled>Download CSV</button>
+          <button id="export-copy-btn" class="ghost" type="button" disabled>Copy CSV</button>
+        </div>
+        <textarea id="export-preview" class="hidden" readonly rows="6" placeholder="Your CSV will appear here after you tap Prepare CSV."></textarea>
+      </div>
+      <div id="history-list"></div>
+      <p id="history-empty" class="muted hidden">No entries yet. Tap Start on the Log tab to log your first day.</p>
+      <div id="entry-detail" class="card hidden"></div>
+    </div>
+
+    <!-- ASK AI -->
+    <div id="tab-ask" class="tab-pane hidden">
+      <div class="card">
+        <h2>Ask AI</h2>
+        <p class="muted">Answers come only from your saved entries — nothing else.</p>
+        <div id="suggestions"></div>
+        <form id="ask-form">
+          <label>Your question
+            <input id="ask-input" type="text" placeholder="How was throwing this week?" autocomplete="off">
+          </label>
+          <button class="primary" type="submit">Ask</button>
+        </form>
+        <div id="ask-answer" class="answer hidden"></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="tab-settings" class="tab-pane hidden">
+      <div class="card">
+        <h2>Settings</h2>
+        <p class="muted">Turn steps on or off. A step that's off disappears from the form entirely, and stays off until you change it. Check-in (date + body weight) is always on.</p>
+        <div id="settings-list"></div>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

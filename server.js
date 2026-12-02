@@ -35,7 +35,7 @@ const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
 // model from the user's own entries. Without it, the built-in local
 // answers below are used instead — no key, no cost, just less flexible.
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const FROM_EMAIL = process.env.FROM_EMAIL || '';
 const DATABASE_PATH = process.env.DATABASE_PATH || path.join(__dirname, 'data', 'journal.db');
 if (JWT_SECRET === 'dev-only-secret-change-me') {

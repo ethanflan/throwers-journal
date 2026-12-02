@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css?v=3">
+<link rel="stylesheet" href="/styles.css?v=4">
 </head>
 <body>
 <div id="app">
@@ -123,6 +123,15 @@
         <p class="eyebrow">Your Log</p>
         <h2>History</h2>
       </div>
+          <div id="history-main">
+              <div class="row">
+                  <button id="export-open-btn" class="ghost" type="button">Export to spreadsheet</button>
+          </div> 
+        <div id="history-list"></div>
+      <p id="history-empty" class="muted hidden">No entries yet. Tap Start on the Log tab to log your first day.</p>
+          <div id="entry-detail" class="card hidden"></div>
+          </div>
+        <div id="export-screen" class="hidden">
       <div class="card">
         <h2>Export to spreadsheet</h2>
         <p class="muted small">Pick a date window, then download those days as a CSV — one row per day, ready to open in Google Sheets or Excel.</p>
@@ -137,11 +146,9 @@
         </div>
         <textarea id="export-preview" class="hidden" readonly rows="6" placeholder="Your CSV will appear here after you tap Prepare CSV."></textarea>
       </div>
-      <div id="history-list"></div>
-      <p id="history-empty" class="muted hidden">No entries yet. Tap Start on the Log tab to log your first day.</p>
-      <div id="entry-detail" class="card hidden"></div>
-    </div>
-
+      <button id="export-back-btn" class="ghost" type="button">Back to History</button>
+        </div>
+      </div>
     <!-- ASK AI -->
     <div id="tab-ask" class="tab-pane hidden">
       <div class="page-head">

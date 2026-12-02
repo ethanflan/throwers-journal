@@ -744,6 +744,7 @@ app.post('/api/ask', auth, async (req, res) => {
     return res.json({ answer: lines.join('\n') + footer(inWindow.length) });
   }
 
+  // 4. Everything else: the window summary for the topic asked about.
   const lines = [];
   if (isWeightQ) {
     const weighed = inWindow.filter((r) => r.body_weight != null);
@@ -753,17 +754,21 @@ app.post('/api/ask', auth, async (req, res) => {
       lines.push(`You logged your weight on ${weighed.length} day${weighed.length === 1 ? '' : 's'}: most recently ${ws[0]} lb on ${fmtDate(weighed[0].entry_date)}, and the range was ${Math.min(...ws)}–${Math.max(...ws)} lb.`);
     }
   }
-  if (isThrowingQ || (!isWeightQ && !isStrengthQ && !isSleepQ && !isFeelingQ && !isWhoopQ && !isPulseQ)) {
+  if (isThrowingQ) {
     const throwingDays = inWindow.filter((r) => cleanText(r.throwing));
     if (throwingDays.length === 0) {
       lines.push('You didn’t log any throwing in that window.');
     } else {
-      const velos = throwingDays.flatMap((r) => extractVelos(r.throwing));
-      const counts = throwingDays.flatMap((r) => extractCounts(r.throwing));
+      const velos = throwingDays.flatMap((r) => extractVelosAny(entryText(r)));
+      const counts = throwingDays.flatMap((r) => extractCounts(cleanText(r.throwing)));
       lines.push(`You threw on ${throwingDays.length} of ${inWindow.length} day${inWindow.length === 1 ? '' : 's'} in that window.`);
-      if (velos.length) lines.push(`The fastest velo you wrote down was ${Math.max(...velos)} mph.`);
+      if (velos.length) {
+        const fastest = Math.max(...velos);
+        const fastestDay = throwingDays.find((r) => extractVelosAny(entryText(r)).includes(fastest));
+        lines.push(`The fastest velo you wrote down was ${fastest} mph${fastestDay ? ` on ${fmtDate(fastestDay.entry_date)}` : ''}.`);
+      }
       if (counts.length) lines.push(`Throw/pitch counts you wrote down add up to about ${counts.reduce((a, b) => a + b, 0)} across those days.`);
-      const recent = throwingDays.slice(0, 3).map((r) => `${fmtDate(r.entry_date)}: ${cleanText(r.throwing).slice(0, 160)}`);
+      const recent = throwingDays.slice(0, 3).map((r) => `${fmtDate(r.entry_date)}: ${snippet(r.throwing, 160)}`);
       lines.push('Most recent throwing:');
       lines.push(...recent.map((s) => `• ${s}`));
     }
@@ -805,7 +810,7 @@ app.post('/api/ask', auth, async (req, res) => {
   if (isStrengthQ) {
     const days = inWindow.filter((r) => cleanText(r.strength_training));
     lines.push(days.length
-      ? `You logged strength training on ${days.length} day${days.length === 1 ? '' : 's'} in that window. Most recent: ${fmtDate(days[0].entry_date)} — ${cleanText(days[0].strength_training).slice(0, 200)}`
+      ? `You logged strength training on ${days.length} day${days.length === 1 ? '' : 's'} in that window. Most recent: ${fmtDate(days[0].entry_date)} — ${snippet(days[0].strength_training, 200)}`
       : 'You didn’t log any strength training in that window.');
   }
   if (!isThrowingQ && !isWeightQ && !isStrengthQ && !isSleepQ && !isFeelingQ && !isWhoopQ && !isPulseQ) {
@@ -827,7 +832,7 @@ app.post('/api/ask', auth, async (req, res) => {
       lines.push(...hits.slice(0, 5).map((r) => {
         const hit = STEPS.map((s) => ({ label: FIELD_LABELS[s.key], text: cleanText(r[s.key]) }))
           .find((f) => f.text && keywords.some((k) => f.text.toLowerCase().includes(k)));
-        return `• ${fmtDate(r.entry_date)} — ${hit ? `${hit.label}: ${hit.text.slice(0, 160)}` : 'logged'}`;
+        return `• ${fmtDate(r.entry_date)} — ${hit ? `${hit.label}: ${snippet(hit.text, 160)}` : 'logged'}`;
       }));
     } else {
       lines.push(`I searched ${scope} (${inWindow.length} entries) and didn’t find anything matching that. Try asking about throwing, strength, or weight, or “How was throwing this week?”`);

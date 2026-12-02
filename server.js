@@ -573,6 +573,66 @@ function fmtDate(dateStr) {
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+// --- Ask AI helpers: the old handler answered almost every question
+// with the same generic throwing summary. These helpers let it actually
+// answer the question asked: a specific day, a hardest-velo ranking,
+// a throw count, or a keyword search through the notes.
+function snippet(text, max) {
+  const t = cleanText(text);
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > max / 2 ? cut.slice(0, lastSpace) : cut) + '…';
+}
+function entryText(r) {
+  return [...TEXT_STEPS.map((s) => r[s.key] || '')].join(' ');
+}
+// Velos in Ethan's notes are often written without "mph"
+// ("92.5. Top 94.1", "Best average velo ever. 92.5"), so look for
+// mph-suffixed numbers, "Top X", and numbers near avg/average.
+function extractVelosAny(text) {
+  const out = [];
+  const t = cleanText(text);
+  for (const re of [/\b(\d{2,3}(?:\.\d)?)\s*mph/gi, /\btop\s*(\d{2,3}(?:\.\d)?)/gi,
+    /\b(?:avg|average)\b[^0-9]{0,25}(\d{2,3}(?:\.\d)?)/gi,
+    /(\d{2,3}(?:\.\d)?)\s*(?:avg|average)\b/gi]) {
+    for (const m of t.matchAll(re)) {
+      const v = parseFloat(m[1]);
+      if (v >= 80 && v <= 105) out.push(v);
+    }
+  }
+  return out;
+}
+function extractAvgVelo(text) {
+  const t = cleanText(text);
+  const m = t.match(/(?:avg|average)\b[^0-9]{0,25}(\d{2,3}(?:\.\d)?)/i)
+    || t.match(/(\d{2,3}(?:\.\d)?)\s*(?:avg|average)\b/i);
+  if (!m) return null;
+  const v = parseFloat(m[1]);
+  return v >= 80 && v <= 105 ? v : null;
+}
+function parseQuestionDate(q, latest) {
+  const months = { january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3, april: 4, apr: 4,
+    may: 5, june: 6, jun: 6, july: 7, jul: 7, august: 8, aug: 8, september: 9, sep: 9, sept: 9,
+    october: 10, oct: 10, november: 11, nov: 11, december: 12, dec: 12 };
+  if (/\btoday\b/.test(q)) return latest;
+  if (/\byesterday\b/.test(q)) {
+    const d = new Date(latest + 'T12:00:00'); d.setDate(d.getDate() - 1);
+    return d.toISOString().slice(0, 10);
+  }
+  const m = q.match(/\b(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/);
+  if (m) {
+    const year = m[3] ? parseInt(m[3], 10) : parseInt(latest.slice(0, 4), 10);
+    return `${year}-${String(months[m[1]]).padStart(2, '0')}-${String(parseInt(m[2], 10)).padStart(2, '0')}`;
+  }
+  const n = q.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/);
+  if (n) {
+    const year = n[3] ? parseInt(n[3], 10) : parseInt(latest.slice(0, 4), 10);
+    return `${year}-${String(parseInt(n[1], 10)).padStart(2, '0')}-${String(parseInt(n[2], 10)).padStart(2, '0')}`;
+  }
+  return null;
+}
+
 app.post('/api/ask', auth, (req, res) => {
   const question = cleanText(req.body.question);
   if (!question) return res.status(400).json({ error: 'Ask a question about your training history.' });

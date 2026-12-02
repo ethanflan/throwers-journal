@@ -681,16 +681,6 @@ app.post('/api/ask', auth, async (req, res) => {
     return res.json({ answer: 'You don’t have any saved entries yet, so I have nothing to look at. Log a day first, then ask me about it.' });
   }
   const latest = rows[0].entry_date;
-  // Real AI first when a key is set; any failure falls back to the local
-  // answers below, so Ask AI never breaks because the AI is down.
-  if (GEMINI_API_KEY) {
-    try {
-      const aiAnswer = await askGemini(question, rows);
-      if (aiAnswer) return res.json({ answer: aiAnswer });
-    } catch (e) {
-      console.error('Gemini ask failed, using local answers:', e.message);
-    }
-  }
   const q = question.toLowerCase();
   const isThrowingQ = /throw|velo|pitch|bullpen|mound/.test(q);
   const isWeightQ = /weight|weigh|lb|lbs|pound/.test(q);
@@ -714,7 +704,19 @@ app.post('/api/ask', auth, async (req, res) => {
   if (inWindow.length === 0) {
     return res.json({ answer: `I looked through ${scope} and found no entries in that window. Your most recent entry is ${fmtDate(latest)}.` });
   }
-
+  // Real AI first when a key is set; any failure falls back to the local
+  // answers below, so Ask AI never breaks because the AI is down.
+  // Only the entries in the question's window go to the AI (at most the
+  // last 90 days), so the prompt stays small and inside the free tier.
+  if (GEMINI_API_KEY) {
+    try {
+      const aiRows = windowDays === null ? inWindow.slice(0, 90) : inWindow;
+      const aiAnswer = await askGemini(question, aiRows);
+      if (aiAnswer) return res.json({ answer: aiAnswer });
+    } catch (e) {
+      console.error('Gemini ask failed, using local answers:', e.message);
+    }
+  }
   // 1. A specific day ("on November 30, 2026", "Nov 30", "yesterday").
   const day = parseQuestionDate(q, latest);
   if (day) {

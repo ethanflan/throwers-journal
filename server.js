@@ -706,12 +706,12 @@ app.post('/api/ask', auth, async (req, res) => {
   }
   // Real AI first when a key is set; any failure falls back to the local
   // answers below, so Ask AI never breaks because the AI is down.
-  // Only the entries in the question's window go to the AI (at most the
-  // last 90 days), so the prompt stays small and inside the free tier.
+  // The AI gets the entries in the question's window (e.g. "last month"
+  // is 30 entries). With no window asked for, it gets all of them, so
+  // older entries like a game from months ago are still visible to it.
   if (GEMINI_API_KEY) {
     try {
-      const aiRows = windowDays === null ? inWindow.slice(0, 90) : inWindow;
-      const aiAnswer = await askGemini(question, aiRows);
+      const aiAnswer = await askGemini(question, inWindow);
       if (aiAnswer) return res.json({ answer: aiAnswer });
     } catch (e) {
       console.error('Gemini ask failed, using local answers:', e.message);

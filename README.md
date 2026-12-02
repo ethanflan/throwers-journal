@@ -67,11 +67,10 @@ the code itself. A code is voided after **5 wrong guesses**, and requests
 are rate-limited (5 code requests per email per hour, 10 reset attempts
 per email per 15 minutes).
 
-### Email setup (Resend)
+### Email setup (Resend
 
 Reset codes are sent with [Resend](https://resend.com) (free tier:
 100 emails/day, 3,000/month — plenty to start). Set these in `.env`:
-
 ```
 RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxxxxxxxxxx
 FROM_EMAIL=The Thrower's Journal <noreply@yourdomain.com>
@@ -87,13 +86,11 @@ being emailed. The code is never returned in an API response, in either
 mode. Set the key before sharing the site publicly, or users will never
 receive their codes.
 
-## Ask AI — no API key needed
+## Ask AI
 
-Ask AI is **local, not a chatbot service**. There is no external AI API
-and no API key to buy or configure. The server searches the logged-in
-user's own entries (keywords, date windows like "this week", velos and
-throw counts written in the Throwing box, body weight) and summarises
-what it finds in plain language. Every answer says it is based only on
+Ask AI answers questions about your training history. Without any key it uses built-in local answers (specific days, hardest velos, throw counts, keyword search) — no key, no cost. With a free Google Gemini API key set (`GEMINI_API_KEY`, model `gemini-3.8-flash` by default via `GEMINI_MODEL`), questions are answered by Gemini from that user's own entries instead, so it can answer open questions the local answers can't; if the AI call fails for any reason it falls back to the local answers. Get a free key at Google AI Studio (https://aistudio.google.com/apikey) — free tier, no card — and set it as an environment variable in Railway (Variables tab). The key is never committed to the repo.
+
+Every answer says it is based only on
 your saved entries. If you have no entries, it says so instead of
 inventing an answer.
 

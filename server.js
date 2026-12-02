@@ -633,7 +633,7 @@ function parseQuestionDate(q, latest) {
   return null;
 }
 
-app.post('/api/ask', auth, (req, res) => {
+app.post('/api/ask', auth, async (req, res) => {
   const question = cleanText(req.body.question);
   if (!question) return res.status(400).json({ error: 'Ask a question about your training history.' });
   const rows = db.prepare('SELECT * FROM entries WHERE user_id = ? ORDER BY entry_date DESC').all(req.user.id);
@@ -641,6 +641,16 @@ app.post('/api/ask', auth, (req, res) => {
     return res.json({ answer: 'You don’t have any saved entries yet, so I have nothing to look at. Log a day first, then ask me about it.' });
   }
   const latest = rows[0].entry_date;
+  // Real AI first when a key is set; any failure falls back to the local
+  // answers below, so Ask AI never breaks because the AI is down.
+  if (GEMINI_API_KEY) {
+    try {
+      const aiAnswer = await askGemini(question, rows);
+      if (aiAnswer) return res.json({ answer: aiAnswer });
+    } catch (e) {
+      console.error('Gemini ask failed, using local answers:', e.message);
+    }
+  }
   const q = question.toLowerCase();
   const isThrowingQ = /throw|velo|pitch|bullpen|mound/.test(q);
   const isWeightQ = /weight|weigh|lb|lbs|pound/.test(q);
@@ -659,9 +669,79 @@ app.post('/api/ask', auth, (req, res) => {
     ? rows
     : rows.filter((r) => daysAgo(r.entry_date, latest) >= 0 && daysAgo(r.entry_date, latest) < windowDays);
   const scope = windowDays === null ? 'all of your saved entries' : `the last ${windowDays} days (up to ${fmtDate(latest)})`;
+  const footer = (n) => `\n\n(Based only on your ${n} saved ${n === 1 ? 'entry' : 'entries'}${windowDays === null ? '' : ' in that window'}.)`;
 
   if (inWindow.length === 0) {
     return res.json({ answer: `I looked through ${scope} and found no entries in that window. Your most recent entry is ${fmtDate(latest)}.` });
+  }
+
+  // 1. A specific day ("on November 30, 2026", "Nov 30", "yesterday").
+  const day = parseQuestionDate(q, latest);
+  if (day) {
+    const r = rows.find((x) => x.entry_date === day);
+    if (!r) {
+      return res.json({ answer: `You didn’t log anything on ${fmtDate(day)} — there’s no entry for that day.` });
+    }
+    const lines = [`${fmtDate(day)}:`];
+    if (/how many|throws|throw count/.test(q) && r.pulse_total_throws != null) {
+      lines.push(`You logged ${r.pulse_total_throws} total throws${r.pulse_workload != null ? `, workload ${r.pulse_workload}` : ''}.`);
+    }
+    if (r.body_weight != null) lines.push(`Body weight: ${r.body_weight} lb.`);
+    if (r.sleep_rating != null) lines.push(`Sleep: ${r.sleep_rating}/10.`);
+    if (r.feeling_rating != null) lines.push(`Feeling: ${r.feeling_rating}/10.`);
+    if (r.whoop_sleep_pct != null || r.whoop_recovery_pct != null) {
+      lines.push(`Whoop: ${r.whoop_sleep_pct != null ? `sleep ${r.whoop_sleep_pct}%` : ''}${r.whoop_sleep_pct != null && r.whoop_recovery_pct != null ? ', ' : ''}${r.whoop_recovery_pct != null ? `recovery ${r.whoop_recovery_pct}%` : ''}.`);
+    }
+    if (r.pulse_total_throws != null && !/how many|throws|throw count/.test(q)) {
+      lines.push(`Pulse: ${r.pulse_total_throws} total throws${r.pulse_workload != null ? `, workload ${r.pulse_workload}` : ''}.`);
+    }
+    if (cleanText(r.throwing)) lines.push(`Throwing: ${snippet(r.throwing, 200)}`);
+    if (cleanText(r.notes)) lines.push(`Notes: ${snippet(r.notes, 200)}`);
+    if (lines.length === 1) lines.push('Nothing else logged that day.');
+    return res.json({ answer: lines.join('\n') });
+  }
+
+  // 2. Hardest / fastest velo — rank actual entries instead of the
+  // generic throwing summary.
+  if (/hardest|fastest|best|highest|top velo|average velo|avg velo|most velo/.test(q) && (isThrowingQ || /velo/.test(q))) {
+    const gameOnly = /game/.test(q);
+    const avgQ = /average|avg/.test(q);
+    const cands = rows.map((r) => {
+      const text = entryText(r);
+      return { r, avg: extractAvgVelo(text), top: Math.max(0, ...extractVelosAny(text)), text };
+    }).filter((c) => c.avg != null || c.top > 0)
+      .filter((c) => !gameOnly || /inning|game|out of the (bull)?pen|pitching|start/i.test(c.text));
+    if (!cands.length) {
+      return res.json({ answer: `I searched ${scope} and couldn’t find any velos written down to rank.` });
+    }
+    const key = avgQ ? 'avg' : 'top';
+    const ranked = cands.filter((c) => c[key] != null && c[key] > 0).sort((a, b) => b[key] - a[key]);
+    if (!ranked.length) {
+      return res.json({ answer: `I searched ${scope} and couldn’t find any ${avgQ ? 'average' : 'top'} velos written down to rank.` });
+    }
+    const lines = [avgQ
+      ? `Your hardest average velo${gameOnly ? ' in a game' : ''}:`
+      : `Your hardest velo${gameOnly ? ' in a game' : ''}:`];
+    for (const c of ranked.slice(0, 3)) {
+      lines.push(`• ${fmtDate(c.r.entry_date)} — ${avgQ ? `average ${c.avg} mph` : `top ${c.top} mph`}${c.avg != null && !avgQ ? ` (average ${c.avg} mph)` : ''}${c.top > 0 && avgQ ? `, top ${c.top} mph` : ''} — ${snippet(c.r.notes || c.r.throwing, 140)}`);
+    }
+    return res.json({ answer: lines.join('\n') + footer(rows.length) });
+  }
+
+  // 3. Throw counts — use Pulse numbers first, then counts in the text.
+  if (/how many|total throws|throw count|throws did/.test(q)) {
+    const p = inWindow.filter((r) => r.pulse_total_throws != null);
+    const lines = [];
+    if (p.length) {
+      const total = p.reduce((a, r) => a + r.pulse_total_throws, 0);
+      lines.push(`Pulse logged ${total} total throws across ${p.length} day${p.length === 1 ? '' : 's'}${windowDays === null ? '' : ` in the last ${windowDays} days`}, most in one day: ${Math.max(...p.map((r) => r.pulse_total_throws))} on ${fmtDate(p.find((r) => r.pulse_total_throws === Math.max(...p.map((x) => x.pulse_total_throws))).entry_date)}.`);
+    } else {
+      const counts = inWindow.flatMap((r) => extractCounts(cleanText(r.throwing)));
+      lines.push(counts.length
+        ? `Throw/pitch counts you wrote down add up to about ${counts.reduce((a, b) => a + b, 0)} across those days. (Pulse throw totals weren’t logged in that window.)`
+        : `You didn’t log any throw counts in that window — no Pulse totals and no counts written in your throwing notes.`);
+    }
+    return res.json({ answer: lines.join('\n') + footer(inWindow.length) });
   }
 
   const lines = [];

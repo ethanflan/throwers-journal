@@ -602,15 +602,31 @@ function compactEntriesForAI(rows) {
 async function askGemini(question, rows) {
   if (!GEMINI_API_KEY) return null;
   const prompt = `You are the Ask AI feature in The Thrower's Journal, a baseball pitcher's daily training journal. Answer using ONLY the journal entries below. If the entries don't contain the answer, say so plainly. Keep answers short and specific, with dates. Do not invent numbers.\n\nJournal entries (newest first):\n${compactEntriesForAI(rows)}\n\nQuestion: ${question}`;
-  const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
-    method: 'POST',
-    headers: { 'x-goog-api-key': GEMINI_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 2000, thinkingConfig: { thinkingLevel: 'low' } } }),
-  });
-  if (!resp.ok) {    const errText = await resp.text().catch(() => '');    console.error('Gemini ask failed:', resp.status, errText.slice(0, 500));    return null;  }
-  const data = await resp.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((pp) => pp.text || '').join('').trim();
-  if (!text) console.error('Gemini ask returned no text:', JSON.stringify(data).slice(0, 500)); return text || null;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+  const body = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 2000, thinkingConfig: { thinkingLevel: 'low' } } });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let resp;
+    try {
+      resp = await fetch(url, { method: 'POST', headers: { 'x-goog-api-key': GEMINI_API_KEY, 'Content-Type': 'application/json' }, body });
+    } catch (e) {
+      console.error('Gemini ask failed:', e.message);
+      return null;
+    }
+    if (resp.ok) {
+      const data = await resp.json();
+      const text = data?.candidates?.[0]?.content?.parts?.map((pp) => pp.text || '').join('').trim();
+          if (!text) console.error('Gemini ask returned no text:', JSON.stringify(data).slice(0, 500));
+      return text || null;
+    }
+    const errText = await resp.text().catch(() => '');
+    console.error('Gemini ask failed:', resp.status, errText.slice(0, 500));
+      if ((resp.status === 503 || resp.status === 429) && attempt === 0) {
+        await new Promise((r) => setTimeout(r, 5000));
+        continue;
+    }
+        return null;
+  }
+return null;
 }
 
 // --- Ask AI helpers: the old handler answered almost every question

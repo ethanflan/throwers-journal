@@ -31,6 +31,11 @@ try {
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-secret-change-me';
 const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
+// Ask AI: when a free Gemini API key is set, questions are answered by the
+// model from the user's own entries. Without it, the built-in local
+// answers below are used instead — no key, no cost, just less flexible.
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const FROM_EMAIL = process.env.FROM_EMAIL || '';
 const DATABASE_PATH = process.env.DATABASE_PATH || path.join(__dirname, 'data', 'journal.db');
 if (JWT_SECRET === 'dev-only-secret-change-me') {
@@ -571,6 +576,41 @@ function daysAgo(dateStr, refStr) {
 function fmtDate(dateStr) {
   const d = new Date(dateStr + 'T12:00:00');
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+// --- Gemini (free tier) for Ask AI -------------------------------------
+// Sends only the logged-in user's own entries, as compact text, with the
+// question. Returns null on any failure so the caller falls back to the
+// local answers. No SDK needed — plain fetch to the REST endpoint.
+function compactEntriesForAI(rows) {
+  return rows.map((r) => {
+    const parts = [r.entry_date];
+    if (r.body_weight != null) parts.push(`weight ${r.body_weight}lb`);
+    if (r.sleep_rating != null) parts.push(`sleep ${r.sleep_rating}/10`);
+    if (r.feeling_rating != null) parts.push(`feeling ${r.feeling_rating}/10`);
+    if (r.whoop_sleep_pct != null) parts.push(`whoop sleep ${r.whoop_sleep_pct}%`);
+    if (r.whoop_recovery_pct != null) parts.push(`whoop recovery ${r.whoop_recovery_pct}%`);
+    if (r.pulse_total_throws != null) parts.push(`pulse ${r.pulse_total_throws} throws`);
+    if (r.pulse_workload != null) parts.push(`workload ${r.pulse_workload}`);
+    for (const st of TEXT_STEPS) {
+      const t = cleanText(r[st.key]);
+      if (t) parts.push(`${FIELD_LABELS[st.key]}: ${t}`);
+    }
+    return parts.join(' | ');
+  }).join('\n');
+}
+async function askGemini(question, rows) {
+  if (!GEMINI_API_KEY) return null;
+  const prompt = `You are the Ask AI feature in The Thrower's Journal, a baseball pitcher's daily training journal. Answer using ONLY the journal entries below. If the entries don't contain the answer, say so plainly. Keep answers short and specific, with dates. Do not invent numbers.\n\nJournal entries (newest first):\n${compactEntriesForAI(rows)}\n\nQuestion: ${question}`;
+  const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': GEMINI_API_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 600 } }),
+  });
+  if (!resp.ok) return null;
+  const data = await resp.json();
+  const text = data?.candidates?.[0]?.content?.parts?.map((pp) => pp.text || '').join('').trim();
+  return text || null;
 }
 
 // --- Ask AI helpers: the old handler answered almost every question

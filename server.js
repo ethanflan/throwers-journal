@@ -607,10 +607,10 @@ async function askGemini(question, rows) {
     headers: { 'x-goog-api-key': GEMINI_API_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 2000, thinkingConfig: { thinkingLevel: 'low' } } }),
   });
-  if (!resp.ok) return null;
+  if (!resp.ok) {    const errText = await resp.text().catch(() => '');    console.error('Gemini ask failed:', resp.status, errText.slice(0, 500));    return null;  }
   const data = await resp.json();
   const text = data?.candidates?.[0]?.content?.parts?.map((pp) => pp.text || '').join('').trim();
-  return text || null;
+  if (!text) console.error('Gemini ask returned no text:', JSON.stringify(data).slice(0, 500)); return text || null;
 }
 
 // --- Ask AI helpers: the old handler answered almost every question

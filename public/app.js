@@ -352,8 +352,11 @@ async function loadHistory() {
     const dates = entries.map((e) => e.entryDate).sort();
     if (!$('export-start').value) $('export-start').value = dates[0];
     if (!$('export-end').value) $('export-end').value = dates[dates.length - 1];
-  }
-  const list = $('history-list');
+    }
+  // Always land on the day list, not the export screen, when History opens.
+    $('export-screen').classList.add('hidden');
+    $('history-main').classList.remove('hidden');
+    const list = $('history-list');
   $('history-empty').classList.toggle('hidden', entries.length > 0);
   $('entry-detail').classList.add('hidden');
   list.innerHTML = entries.map((e) => {
@@ -465,7 +468,17 @@ function renderSettings() {
   });
 }
 
-$('export-prepare-btn').onclick = async () => {
+// Export is its own screen inside the History tab: tap Export to open it,
+// Back returns to the day list.
+$('export-open-btn').onclick = () => {
+  
+  $('history-main').classList.add('hidden');
+  $('export-screen').classList.remove('hidden');
+};
+$('export-back-btn').onclick = () => {
+  $('export-screen').classList.add('hidden');
+  $('history-main').classList.remove('hidden');
+};$('export-prepare-btn').onclick = async () => {
   const start = $('export-start').value, end = $('export-end').value;
   const status = $('export-status');
   status.classList.remove('hidden');
